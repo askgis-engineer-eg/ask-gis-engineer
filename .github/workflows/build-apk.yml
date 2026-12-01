@@ -1,0 +1,18 @@
+name: Build Android APK
+on: { workflow_dispatch: {}, push: { branches: [main] } }
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm install
+      - run: echo "$ENV_FILE" > .env
+        env: { ENV_FILE: "${{ secrets.APP_ENV }}" }   # paste your .env contents into a repo secret named APP_ENV
+      - run: npx expo prebuild --platform android --no-install
+      - run: cd android && ./gradlew assembleRelease
+      - uses: actions/upload-artifact@v4
+        with: { name: ask-gis-engineer-apk, path: android/app/build/outputs/apk/release/*.apk }

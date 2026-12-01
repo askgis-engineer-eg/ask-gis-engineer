@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "اسأل مهندس GIS",
+    "slug": "ask-gis-engineer",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "scheme": "askgis",
+    "supportsRTL": true,
+    "android": {
+      "package": "com.askgisengineer.app",
+      "versionCode": 1,
+      "permissions": ["ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "CAMERA"]
+    },
+    "plugins": [
+      ["expo-location", { "locationAlwaysAndWhenInUsePermission": "نستخدم موقعك لعرض إحداثياتك الحالية داخل أدوات GIS." }],
+      ["expo-image-picker", { "photosPermission": "لرفع لقطات الشاشة والصور للمساعد." }],
+      "expo-font"
+    ],
+    "runtimeVersion": { "policy": "appVersion" }
+  }
+}

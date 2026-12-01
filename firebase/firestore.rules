@@ -1,0 +1,65 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
+    // Admin is a Firebase custom claim set only with the Admin SDK (functions/scripts/setAdmin.js).
+    function isAdmin() { return signedIn() && request.auth.token.admin == true; }
+
+    match /users/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow create: if isOwner(uid) && !('plan' in request.resource.data) && request.resource.data.uid == uid;
+      allow update: if (isOwner(uid) && request.resource.data.diff(resource.data).affectedKeys()
+                         .hasOnly(['displayName', 'photoURL', 'email', 'isAnonymous', 'updatedAt']))
+                    || (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['plan']));
+      allow delete: if isOwner(uid);
+    }
+
+    // Public educational content: signed-in users (incl. guests) read published items only.
+    match /{coll}/{id} {
+      allow read: if (coll in ['categories', 'courses', 'lessons', 'projects'])
+                  && signedIn() && (resource.data.published == true || isAdmin());
+      allow write: if (coll in ['categories', 'courses', 'lessons', 'projects']) && isAdmin();
+    }
+
+    match /conversations/{cid} {
+      allow read, delete: if isOwner(resource.data.uid);
+      allow create: if isOwner(request.resource.data.uid) && request.resource.data.title is string
+                    && request.resource.data.title.size() <= 80;
+      allow update: if isOwner(resource.data.uid)
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'updatedAt'])
+                    && request.resource.data.title.size() <= 80;
+
+      match /messages/{mid} {
+        function ownsParent() { return isOwner(get(/databases/$(database)/documents/conversations/$(cid)).data.uid); }
+        allow read, delete: if ownsParent();
+        // Clients may only create USER messages. Assistant messages are written by the Cloud Function.
+        allow create: if ownsParent() && request.resource.data.uid == request.auth.uid
+                      && request.resource.data.role == 'user'
+                      && request.resource.data.text is string && request.resource.data.text.size() <= 4000
+                      && (!('imagePath' in request.resource.data) || request.resource.data.imagePath.matches('users/' + request.auth.uid + '/uploads/.*'))
+                      && request.resource.data.keys().hasOnly(['uid', 'role', 'text', 'imagePath', 'createdAt']);
+        allow update: if false;
+      }
+    }
+
+    match /bookmarks/{bid} {
+      allow read, delete: if isOwner(resource.data.uid);
+      allow create, update: if isOwner(request.resource.data.uid) && bid == request.auth.uid + '_' + request.resource.data.lessonId;
+    }
+    match /user_progress/{pid} {
+      allow read, delete: if isOwner(resource.data.uid);
+      allow create, update: if isOwner(request.resource.data.uid) && pid == request.auth.uid + '_' + request.resource.data.lessonId;
+    }
+
+    match /reports/{rid} {
+      allow create: if isOwner(request.resource.data.uid) && request.resource.data.status == 'open';
+      allow read: if isOwner(resource.data.uid) || isAdmin();
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // Server-only (rate limiting counters)
+    match /rate_limits/{id} { allow read, write: if false; }
+  }
+}
