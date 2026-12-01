@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { I18nManager, Alert } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as Updates from 'expo-updates';
+const Updates = { reloadAsync: async () => { try { const m = require('expo-updates'); await m.reloadAsync(); } catch {} } };
 
 export type Lang = 'ar' | 'en';
 const ar = {
